@@ -136,6 +136,25 @@ function entry(
 }
 
 describe("Pi message adapter", () => {
+  it("normalizes system messages added by newer Pi versions", () => {
+    const systemMessage = {
+      role: "system",
+      content: "Keep relevant tool history.",
+      sections: { project: "Project-specific instructions." },
+      timestamp: 0,
+    } as const;
+
+    const adapted = adaptMessages([systemMessage, ...messages()]);
+    expect(adapted[0]).toMatchObject({
+      sourceIndex: 0,
+      role: "user",
+      text: "Keep relevant tool history.\nproject\nProject-specific instructions.",
+      toolUses: [],
+      toolResults: [],
+    });
+    expect(adapted[2]?.toolUses).toHaveLength(2);
+  });
+
   it("pairs assistant calls and tool results while exposing text and thinking to Jev", () => {
     const adapted = adaptMessages(messages());
     expect(adapted).toHaveLength(6);
