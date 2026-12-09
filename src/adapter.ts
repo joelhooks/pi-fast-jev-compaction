@@ -3,6 +3,12 @@ import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 
 import type { Message } from "./core/types.ts";
 
+interface CompatibleSystemMessage {
+  role: "system";
+  content: string | (TextContent | ImageContent)[];
+  sections?: Record<string, string | null>;
+}
+
 function textFromContent(
   content: string | (TextContent | ImageContent)[]
 ): string {
@@ -13,9 +19,25 @@ function textFromContent(
     .join("\n");
 }
 
-export function adaptMessages(messages: readonly AgentMessage[]): Message[] {
+export function adaptMessages(
+  messages: readonly (AgentMessage | CompatibleSystemMessage)[]
+): Message[] {
   return messages.map((message, sourceIndex): Message => {
     switch (message.role) {
+      case "system": {
+        const sections = Object.entries(message.sections ?? {}).flatMap(
+          ([name, text]) => (text === null ? [] : [`${name}\n${text}`])
+        );
+        return {
+          sourceIndex,
+          role: "user",
+          text: [textFromContent(message.content), ...sections]
+            .filter(Boolean)
+            .join("\n"),
+          toolUses: [],
+          toolResults: [],
+        };
+      }
       case "assistant": {
         const text = message.content
           .flatMap((block) => {
